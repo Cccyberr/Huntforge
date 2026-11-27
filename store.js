@@ -1,5 +1,6 @@
 // Storage: Postgres when DATABASE_URL is set (production), a JSON file otherwise (local dev).
 // Everything is stored as JSON documents: one row per hunt, one row per team.
+// Tables are prefixed hf_ so HuntForge can safely share a database with other apps.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -40,37 +41,37 @@ async function makePgStore(url) {
     kind: 'postgres',
     async init() {
       await pool.query(`
-        CREATE TABLE IF NOT EXISTS hunts (code TEXT PRIMARY KEY, data JSONB NOT NULL, created_at TIMESTAMPTZ DEFAULT now());
-        CREATE TABLE IF NOT EXISTS teams (id TEXT PRIMARY KEY, hunt_code TEXT NOT NULL, data JSONB NOT NULL);
-        CREATE INDEX IF NOT EXISTS teams_hunt_idx ON teams(hunt_code);`);
+        CREATE TABLE IF NOT EXISTS hf_hunts (code TEXT PRIMARY KEY, data JSONB NOT NULL, created_at TIMESTAMPTZ DEFAULT now());
+        CREATE TABLE IF NOT EXISTS hf_teams (id TEXT PRIMARY KEY, hunt_code TEXT NOT NULL, data JSONB NOT NULL);
+        CREATE INDEX IF NOT EXISTS hf_teams_hunt_idx ON hf_teams(hunt_code);`);
     },
     async getHunt(code) {
-      const r = await pool.query('SELECT data FROM hunts WHERE code=$1', [code]);
+      const r = await pool.query('SELECT data FROM hf_hunts WHERE code=$1', [code]);
       return r.rows[0]?.data ?? null;
     },
     async saveHunt(h) {
       await pool.query(
-        'INSERT INTO hunts(code,data) VALUES($1,$2) ON CONFLICT(code) DO UPDATE SET data=EXCLUDED.data',
+        'INSERT INTO hf_hunts(code,data) VALUES($1,$2) ON CONFLICT(code) DO UPDATE SET data=EXCLUDED.data',
         [h.code, h]);
     },
     async listHunts(limit = 20) {
-      const r = await pool.query('SELECT data FROM hunts ORDER BY created_at DESC LIMIT $1', [limit]);
+      const r = await pool.query('SELECT data FROM hf_hunts ORDER BY created_at DESC LIMIT $1', [limit]);
       return r.rows.map((x) => x.data);
     },
     async getTeams(code) {
-      const r = await pool.query('SELECT data FROM teams WHERE hunt_code=$1', [code]);
+      const r = await pool.query('SELECT data FROM hf_teams WHERE hunt_code=$1', [code]);
       return r.rows.map((x) => x.data);
     },
     async getTeam(id) {
-      const r = await pool.query('SELECT data FROM teams WHERE id=$1', [id]);
+      const r = await pool.query('SELECT data FROM hf_teams WHERE id=$1', [id]);
       return r.rows[0]?.data ?? null;
     },
     async saveTeam(t) {
       await pool.query(
-        'INSERT INTO teams(id,hunt_code,data) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data',
+        'INSERT INTO hf_teams(id,hunt_code,data) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=EXCLUDED.data',
         [t.id, t.huntCode, t]);
     },
-    async deleteTeams(code) { await pool.query('DELETE FROM teams WHERE hunt_code=$1', [code]); },
+    async deleteTeams(code) { await pool.query('DELETE FROM hf_teams WHERE hunt_code=$1', [code]); },
   };
 }
 

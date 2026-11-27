@@ -1,0 +1,23 @@
+# One-click deploy on Render: New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: huntforge
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DEMO_ADMIN_KEY
+        value: demo-organiser
+      - key: DATABASE_URL
+        fromDatabase:
+          name: huntforge-db
+          property: connectionString
+
+databases:
+  - name: huntforge-db
+    plan: free
+    databaseName: huntforge
